@@ -132,6 +132,16 @@ def build(tag: str, extra: Path | None) -> dict:
     cluster_ids = {c["cluster"]: c["ids"] for c in spec.get("clusters", [])}
 
     sizes = release_assets(tag)
+    # Assets in --extra that are not on the release yet are about to be
+    # uploaded beside this manifest. build-v3.yml rebuilds the manifest before
+    # its upload step, so reading the release alone could only ever re-list
+    # countries already published: a new country's tiles went up and its
+    # manifest entry never did (Luxembourg, 2026-09-27).
+    if extra:
+        for vtar in extra.glob("*.vtar"):
+            if (extra / f"{vtar.stem}.idx.json").exists():
+                sizes.setdefault(vtar.name, vtar.stat().st_size)
+                sizes.setdefault(f"{vtar.stem}.idx.json", 0)
     names = sorted(n for n in sizes if n.endswith(".idx.json"))
 
     regions: list[dict] = []
