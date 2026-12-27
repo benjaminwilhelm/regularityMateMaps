@@ -40,6 +40,8 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
+from driving_side import declared_side
+
 BUILD_ID = "v3-2026-08"
 SPEC = Path(__file__).resolve().parent / "regions.v3.json"
 
@@ -58,6 +60,32 @@ def fetch_index(tag: str, name: str, into: Path) -> dict:
         check=True, capture_output=True,
     )
     return json.loads((into / name).read_text())
+
+
+def vtar_of(index: dict, idx_name: str) -> str:
+    """The .vtar an index's offsets belong to.
+
+    A corrected map is published as ``fr_full.r2.vtar`` beside the original,
+    under the same index name (see driving_side.py), so the index says which of
+    the two it describes. Pairing it with the other one would make every
+    download fail its checksum.
+    """
+    return index.get("vtar", idx_name[: -len(".idx.json")] + ".vtar")
+
+
+def require_side(asset: str, index: dict) -> None:
+    """Refuses to list a map that was never checked for its driving side.
+
+    ``drivingSide`` is written only after every junction was counted (packing,
+    ``driving_side.py repack`` or ``label``). Nothing reaches a phone without
+    being listed here, so this holds however the map was made or uploaded.
+    """
+    declared = declared_side(index.get("cluster") or asset)
+    if index.get("drivingSide") != declared:
+        raise SystemExit(
+            f"{asset}: checked side is {index.get('drivingSide')!r}, regions.v3.json declares {declared!r}. "
+            f"Correct it with driving_side.py repack, or confirm it with driving_side.py label."
+        )
 
 
 def ranges_of(index: dict) -> list[dict]:
@@ -138,10 +166,11 @@ def build(tag: str, extra: Path | None) -> dict:
     # countries already published: a new country's tiles went up and its
     # manifest entry never did (Luxembourg, 2026-09-27).
     if extra:
-        for vtar in extra.glob("*.vtar"):
-            if (extra / f"{vtar.stem}.idx.json").exists():
+        for idx in extra.glob("*.idx.json"):
+            vtar = extra / vtar_of(json.loads(idx.read_text()), idx.name)
+            if vtar.exists():
                 sizes.setdefault(vtar.name, vtar.stat().st_size)
-                sizes.setdefault(f"{vtar.stem}.idx.json", 0)
+                sizes.setdefault(idx.name, 0)
     names = sorted(n for n in sizes if n.endswith(".idx.json"))
 
     regions: list[dict] = []
@@ -151,21 +180,24 @@ def build(tag: str, extra: Path | None) -> dict:
         work = Path(tmp)
         for name in names:
             asset = name[: -len(".idx.json")]
+            local = extra / name if extra and (extra / name).exists() else None
+            index = json.loads(local.read_text()) if local else fetch_index(tag, name, work)
+            vtar = vtar_of(index, name)
+
             # An index whose vtar is absent describes nothing fetchable. The
             # 2 GiB asset ceiling leaves exactly that behind when an upload is
             # rejected, and listing it would send clients after a 404.
-            if f"{asset}.vtar" not in sizes:
-                print(f"skipping {asset}: no vtar on the release")
+            if vtar not in sizes:
+                print(f"skipping {asset}: no {vtar} on the release")
                 continue
 
-            local = extra / name if extra and (extra / name).exists() else None
-            index = json.loads(local.read_text()) if local else fetch_index(tag, name, work)
+            require_side(asset, index)
 
             entry = {
-                "vtar": f"{asset}.vtar",
+                "vtar": vtar,
                 "idx": name,
                 "tileCount": index["tileCount"],
-                "vtarBytes": index.get("vtarBytes", sizes[f"{asset}.vtar"]),
+                "vtarBytes": index.get("vtarBytes", sizes[vtar]),
             }
 
             cluster = index.get("cluster")

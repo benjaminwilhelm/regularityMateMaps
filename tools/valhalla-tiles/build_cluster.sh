@@ -92,6 +92,16 @@ python3 "$HERE/audit_clusters.py" >/dev/null 2>&1 || {
   echo
 }
 
+# Checked before the download and the merge, not after. Docker Desktop does not
+# start itself, and twice now a cluster has spent forty minutes fetching and
+# merging extracts only to fail on the first line of tiling with a socket error.
+if ! command -v valhalla_build_tiles >/dev/null && ! docker info >/dev/null 2>&1; then
+  echo "docker is not running, and there is no local valhalla_build_tiles." >&2
+  echo "Start Docker Desktop (open -a Docker) and try again -- the merge is" >&2
+  echo "cached, so a re-run resumes at the tiling step." >&2
+  exit 1
+fi
+
 echo "cluster $CLUSTER: ${#EXTRACTS[@]} extract(s)"
 printf '  %s\n' "${EXTRACTS[@]}"
 
@@ -194,7 +204,8 @@ if [ "$SLICE_ONLY" != "--slice-only" ]; then
       echo "building tiles with the local valhalla"
       valhalla_build_config --mjolnir-tile-dir "$TILES" \
         --mjolnir-include-pedestrian false \
-        --mjolnir-include-bicycle false > "$CONF"
+        --mjolnir-include-bicycle false \
+        --mjolnir-data-processing-use-admin-db false > "$CONF"
       valhalla_build_tiles -c "$CONF" "$MERGED"
     else
       command -v docker >/dev/null || {
@@ -208,12 +219,17 @@ if [ "$SLICE_ONLY" != "--slice-only" ]; then
       docker run --rm -v "$WORK:/w" -w /w ghcr.io/valhalla/valhalla:latest sh -c \
         "valhalla_build_config --mjolnir-tile-dir /w/tiles \
            --mjolnir-include-pedestrian false \
-           --mjolnir-include-bicycle false > /w/valhalla.json && \
+           --mjolnir-include-bicycle false \
+           --mjolnir-data-processing-use-admin-db false > /w/valhalla.json && \
          valhalla_build_tiles -c /w/valhalla.json /w/$(basename "$MERGED")"
     fi
   fi
   du -sh "$TILES"
 fi
+
+# Outside the "have tiles" branch on purpose: tiles left over from before this
+# step existed are left-hand throughout, and must not be sliced as they are.
+python3 "$HERE/driving_side.py" tree --map "$CLUSTER" "$TILES"
 
 # --- 4. slice ---------------------------------------------------------------
 
@@ -225,3 +241,5 @@ echo "upload with:"
 echo "  gh release upload maps-v3 $WORK/packed/$CLUSTER.*.vtar $WORK/packed/$CLUSTER.*.idx.json --clobber"
 echo "then rebuild the manifest:"
 echo "  python3 $HERE/merge_manifest.py --out regions-v3.json && gh release upload maps-v3 regions-v3.json --clobber"
+echo "and check what phones now get:"
+echo "  python3 $HERE/driving_side.py live"

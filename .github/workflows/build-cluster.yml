@@ -113,9 +113,16 @@ jobs:
                --mjolnir-tile-dir /w/out/tiles \
                --mjolnir-include-pedestrian false \
                --mjolnir-include-bicycle false \
+               --mjolnir-data-processing-use-admin-db false \
                > /w/out/valhalla.json && \
              valhalla_build_tiles -c /w/out/valhalla.json /w/cluster.osm.pbf"
           du -sh out/tiles
+
+      - name: State the driving side
+        # Valhalla marks every junction left-hand without an admin database, and
+        # says so only in its log. This writes the side regions.v3.json declares
+        # and fails the build unless every junction carries it.
+        run: python3 tools/valhalla-tiles/driving_side.py tree --map "${{ inputs.cluster }}" out/tiles
 
       - name: Slice into release assets
         # The slicer proves every tile landed in exactly one asset and that no

@@ -272,6 +272,29 @@ def tiles_from_dir(root: Path) -> list[tuple[str, Path]]:
     return found
 
 
+class SideGate:
+    """Refuses to pack a map whose junctions are on the wrong side of the road.
+
+    Every published map once claimed left-hand traffic, because the builder only
+    logs a missing admin database. A build script can forget a check; packing is
+    the one step no map gets around, so it is made here, on the packed bytes.
+    """
+
+    def __init__(self, map_id: str) -> None:
+        # Imported late: driving_side.py itself builds on this module.
+        import driving_side
+        self._tool, self._map = driving_side, map_id
+        self.side = driving_side.declared_side(map_id)
+        self._right = self._total = 0
+
+    def see(self, key: str, raw: bytes) -> None:
+        right, total = self._tool.count(raw, key)
+        self._right, self._total = self._right + right, self._total + total
+
+    def close(self) -> None:
+        self._tool.judge(self._map, self.side, self._right, self._total)
+
+
 def slice_cluster(
     tiles_root: Path,
     cluster: str,
@@ -291,6 +314,7 @@ def slice_cluster(
     if not found:
         raise SystemExit(f"no .gph tiles under {tiles_root}")
     found.sort(key=lambda kv: sort_key(kv[0]))
+    gate = SideGate(cluster)
 
     assets: list[dict] = []
     index: dict[str, dict] = {}
@@ -308,6 +332,7 @@ def slice_cluster(
             "build": build,
             "cluster": cluster,
             "region": name,
+            "drivingSide": gate.side,
             "tileCount": len(index),
             "vtarBytes": vtar_path.stat().st_size,
             "rawBytes": sum(v["u"] for v in index.values()),
@@ -328,6 +353,7 @@ def slice_cluster(
 
     for key, path in found:
         raw = path.read_bytes()
+        gate.see(key, raw)
         blob = gzip_blob(raw, gzip_level)
         # Rolling over *before* the write is what keeps the promise: an asset
         # never exceeds the ceiling, rather than exceeding it by one tile and
@@ -343,6 +369,7 @@ def slice_cluster(
         keys_in_asset.append(key)
 
     finish()
+    gate.close()
 
     fragment = {
         "id": cluster,
@@ -405,6 +432,7 @@ def repack(zip_path: Path, region: str, out_dir: Path, gzip_level: int = 6) -> d
 
     index: dict[str, dict] = {}
     skipped: list[str] = []
+    gate = SideGate(region)
 
     with zipfile.ZipFile(zip_path) as zf, tarfile.open(vtar_path, "w", format=tarfile.GNU_FORMAT) as tf:
         entries = [i for i in zf.infolist() if not i.is_dir()]
@@ -415,11 +443,15 @@ def repack(zip_path: Path, region: str, out_dir: Path, gzip_level: int = 6) -> d
 
         for key, info in tiles:
             raw = zf.read(info)
+            gate.see(key, raw)
             index[key] = add_tile(tf, key, gzip_blob(raw, gzip_level), raw)
+
+    gate.close()
 
     doc = {
         "build": BUILD_ID,
         "region": region,
+        "drivingSide": gate.side,
         "tileCount": len(index),
         "vtarBytes": vtar_path.stat().st_size,
         "rawBytes": sum(v["u"] for v in index.values()),

@@ -95,11 +95,51 @@ WORK=/Volumes/SomeDisk/tilebuild ./tools/valhalla-tiles/build_cluster.sh eu_alps
 gh release upload maps-v3 "$WORK"/packed/eu_alps.*.vtar "$WORK"/packed/eu_alps.*.idx.json --clobber
 python3 tools/valhalla-tiles/merge_manifest.py --out regions-v3.json
 gh release upload maps-v3 regions-v3.json --clobber
+python3 tools/valhalla-tiles/driving_side.py live
 ```
 
 `merge_manifest.py` rebuilds `regions-v3.json` from the assets actually on the
 release rather than editing a downloaded copy — a half-failed merge once
 published 37 regions and listed two.
+
+## Driving side
+
+Valhalla takes the driving side of each junction from an admin database. We do
+not build one, and without it the builder marks **every junction as left-hand
+traffic** and only says so in its log. Roundabout exits are then counted the
+wrong way round. So `regions.v3.json` declares a `driving_side` for every build
+and cluster, and `tools/valhalla-tiles/driving_side.py` writes it into the
+finished tiles and fails the build when a junction disagrees. The build scripts
+call it; check a map by hand before publishing it:
+
+```bash
+python3 tools/valhalla-tiles/driving_side.py check --map fr_full packed/fr_full.vtar
+```
+
+Three further gates make sure no map gets past this, however it was made:
+`repack_v3.py` counts the junctions while packing and refuses a wrong map,
+`merge_manifest.py` refuses to list a map without a passed check, and after every
+publish this samples what phones really get, in about 20 seconds:
+
+```bash
+python3 tools/valhalla-tiles/driving_side.py live
+```
+
+The lesson behind it: the builder had said `admin.sqlite not found` in its log
+all along, and the published maps were only ever checked for being complete, not
+for giving right directions. `test_driving_side.py` recreates the mistake; run it
+after changing any of these scripts:
+
+```bash
+cd tools/valhalla-tiles && python3 -m unittest test_driving_side.py
+```
+
+The right-hand maps published before 2026-12-27 were corrected in place of a
+rebuild. The corrected tiles are in `<name>.r2.vtar`; the original `<name>.vtar`
+stays on the release because phones may still be reading from it. The index keeps
+its name and says which of the two it belongs to in its `vtar` field. The build
+ids did not change, on purpose: only one bit per junction differs, so corrected
+and original tiles of one build work side by side.
 
 ## Bumping a build
 

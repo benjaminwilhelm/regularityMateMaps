@@ -1,9 +1,11 @@
 {
   "_comment": "Which OSM extract each maps-v3 asset is built from, and which region ids resolve to it. An optional bbox (minLon,minLat,maxLon,maxLat) cuts the extract before building: Geofabrik ships the US south whole, but its tiles exceed GitHub's 2 GiB asset limit, so it is split on the client's own bounding boxes widened by roughly a degree.",
+  "_driving_side_comment": "Which side of the road a build or cluster drives on. Required: driving_side.py writes it into the finished tiles and refuses a map whose junctions disagree. Valhalla would otherwise need an admin database we do not build, and without one it silently marks the whole world as left-hand. No entry may mix sides; split it instead.",
   "_clusters_comment": "A cluster is ONE valhalla_build_tiles run over several merged extracts, sliced afterwards into release assets under 2 GiB. It exists because Valhalla tiles are not independent: a directed edge stores its end node as a GraphId carrying the neighbour tile's node *index*, and that index is handed out while that tile is built. Two countries built separately therefore number the shared border cell differently, and a corridor drawn from both routes onto whatever node now sits at that index -- wrong roads, no error. Everything inside one cluster comes from one build, so every border inside it joins up. Each cluster carries its own build id, which keeps its tiles in their own pool on the phone and makes mixing two clusters structurally impossible rather than merely discouraged. A region id may appear in several clusters (France is in eu_alps and eu_iberia); the client prefers whichever cluster covers more of the route.",
   "clusters": [
     {
       "cluster": "eu_alps",
+      "driving_side": "right",
       "_why": "Every border the app's users actually cross in one build: Monte Carlo, the Alpine passes, the Mille Miglia, Bavaria and the Benelux runs all stay inside it. Supersedes the former eu_alps_core, a bbox'd corner built only because the full merge was OOM-killed in a 7.75 GB Docker VM on the mac; a 62 GB Windows box builds the whole thing, so the stopgap was removed.",
       "geofabrik": [
         "europe/dach",
@@ -30,6 +32,7 @@
     },
     {
       "cluster": "eu_central",
+      "driving_side": "right",
       "_why": "The land borders between Germany, Poland, Czechia, Slovakia, Denmark, Lithuania and the northern Balkans. eu_alps covers the Alpine crossings and stops at them; this is everything east and north of that, and it is the largest build in the list.",
       "geofabrik": [
         "europe/dach",
@@ -58,6 +61,7 @@
     },
     {
       "cluster": "eu_iberia",
+      "driving_side": "right",
       "_why": "Spain and Portugal, whose border is long, open and crossed constantly. France used to be in here for the Pyrenees and made the merge 7.0 GB, which was OOM-killed in Valhalla's final binning pass; the Pyrenean crossings are served by eu_pyrenees instead.",
       "geofabrik": [
         "europe/spain",
@@ -70,6 +74,7 @@
     },
     {
       "cluster": "eu_pyrenees",
+      "driving_side": "right",
       "_why": "The Spain-France frontier, cut to the mountains either side of it. A cluster only has to hold the ground a driver crosses, and holding two whole countries to join them was what made the build impossible. It claims es_full and fr_full while holding a strip of each, which is safe: a cluster is chosen by the ground it covers, so a Trek in Andalusia or Normandy falls through to that country's own asset.",
       "geofabrik": [
         "europe/spain",
@@ -83,6 +88,7 @@
     },
     {
       "cluster": "eu_nordic",
+      "driving_side": "right",
       "_why": "Sweden/Norway/Finland share long open land borders, and the Baltics connect to them by ferry and through Poland.",
       "geofabrik": [
         "europe/sweden",
@@ -105,6 +111,7 @@
     },
     {
       "cluster": "eu_east",
+      "driving_side": "right",
       "_why": "The ERC calendar runs across these borders constantly; Poland to Croatia is four countries and no single one of them is a Trek.",
       "geofabrik": [
         "europe/poland",
@@ -133,6 +140,7 @@
     },
     {
       "cluster": "eu_balkans",
+      "driving_side": "right",
       "_why": "The western Balkans, where six countries meet inside three hundred kilometres and every ERC route crosses several of them. Small extracts, so the whole thing is about 1.3 GB -- the cheapest cluster on the list and the one that closes the most borders.",
       "geofabrik": [
         "europe/croatia",
@@ -159,6 +167,7 @@
     },
     {
       "cluster": "eu_isles",
+      "driving_side": "left",
       "_why": "Geofabrik ships Britain and Ireland as one extract, which is also the only land border in it.",
       "geofabrik": [
         "europe/britain-and-ireland"
@@ -170,6 +179,7 @@
     },
     {
       "cluster": "na_west",
+      "driving_side": "right",
       "_why": "The western states plus British Columbia and Alberta: the 49th parallel is a border a Trek can cross without noticing.",
       "geofabrik": [
         "north-america/us/california",
@@ -204,6 +214,7 @@
     },
     {
       "cluster": "na_east",
+      "driving_side": "right",
       "_why": "The northeast and Ontario/Quebec are one driving area; the Midwest reaches the same border from the other side.",
       "geofabrik": [
         "north-america/us/new-york",
@@ -240,6 +251,7 @@
     },
     {
       "cluster": "na_south",
+      "driving_side": "right",
       "_why": "The southern states with Mexico, and the seam between our own south-east and south-west splits. A drive from Texas into Louisiana crosses a line we invented for GitHub's asset limit, and it has to be as navigable as any real border.",
       "geofabrik": [
         "north-america/us-south",
@@ -254,6 +266,7 @@
     },
     {
       "cluster": "sa_cone",
+      "driving_side": "right",
       "_why": "Chile and Argentina are a single rally region separated by passes, not by a road network.",
       "geofabrik": [
         "south-america/chile",
@@ -266,6 +279,7 @@
     },
     {
       "cluster": "sa_continent",
+      "driving_side": "right",
       "_why": "South America as one build. sa_cone already joins Chile and Argentina and stays as it is -- it is published and half the size -- but Brazil, Bolivia, Peru, Uruguay and Colombia bring eleven more borders that only a continental build can carry.",
       "geofabrik": [
         "south-america/chile",
@@ -288,6 +302,7 @@
     },
     {
       "cluster": "af_south",
+      "driving_side": "left",
       "_why": "Southern Africa: South Africa had no published neighbour at all until Namibia and Botswana were added, so a rally raid crossing either border left the map behind entirely.",
       "geofabrik": [
         "africa/south-africa",
@@ -304,6 +319,7 @@
   "builds": [
     {
       "build": "al_full",
+      "driving_side": "right",
       "geofabrik": "europe/albania",
       "ids": [
         "al_full"
@@ -311,6 +327,7 @@
     },
     {
       "build": "ar_full",
+      "driving_side": "right",
       "geofabrik": "south-america/argentina",
       "ids": [
         "ar_full"
@@ -318,6 +335,7 @@
     },
     {
       "build": "at_full",
+      "driving_side": "right",
       "geofabrik": "europe/austria",
       "ids": [
         "at_full"
@@ -325,6 +343,7 @@
     },
     {
       "build": "au_full",
+      "driving_side": "left",
       "geofabrik": "australia-oceania/australia",
       "ids": [
         "au_full"
@@ -332,6 +351,7 @@
     },
     {
       "build": "ba_full",
+      "driving_side": "right",
       "geofabrik": "europe/bosnia-herzegovina",
       "ids": [
         "ba_full"
@@ -339,6 +359,7 @@
     },
     {
       "build": "be_full",
+      "driving_side": "right",
       "geofabrik": "europe/belgium",
       "ids": [
         "be_full"
@@ -346,6 +367,7 @@
     },
     {
       "build": "bg_full",
+      "driving_side": "right",
       "geofabrik": "europe/bulgaria",
       "ids": [
         "bg_full"
@@ -353,6 +375,7 @@
     },
     {
       "build": "bo_full",
+      "driving_side": "right",
       "geofabrik": "south-america/bolivia",
       "ids": [
         "bo_full"
@@ -360,6 +383,7 @@
     },
     {
       "build": "br_full",
+      "driving_side": "right",
       "geofabrik": "south-america/brazil",
       "ids": [
         "br_full"
@@ -367,6 +391,7 @@
     },
     {
       "build": "bw_full",
+      "driving_side": "left",
       "geofabrik": "africa/botswana",
       "ids": [
         "bw_full"
@@ -374,6 +399,7 @@
     },
     {
       "build": "ca_alberta",
+      "driving_side": "right",
       "geofabrik": "north-america/canada/alberta",
       "ids": [
         "ca_alberta"
@@ -381,6 +407,7 @@
     },
     {
       "build": "ca_bc",
+      "driving_side": "right",
       "geofabrik": "north-america/canada/british-columbia",
       "ids": [
         "ca_bc"
@@ -388,6 +415,7 @@
     },
     {
       "build": "ca_ontario",
+      "driving_side": "right",
       "geofabrik": "north-america/canada/ontario",
       "ids": [
         "ca_ontario"
@@ -395,6 +423,7 @@
     },
     {
       "build": "ca_quebec",
+      "driving_side": "right",
       "geofabrik": "north-america/canada/quebec",
       "ids": [
         "ca_quebec"
@@ -402,6 +431,7 @@
     },
     {
       "build": "ch_full",
+      "driving_side": "right",
       "geofabrik": "europe/switzerland",
       "ids": [
         "ch_full"
@@ -409,6 +439,7 @@
     },
     {
       "build": "cl_full",
+      "driving_side": "right",
       "geofabrik": "south-america/chile",
       "ids": [
         "cl_full"
@@ -416,6 +447,7 @@
     },
     {
       "build": "co_full",
+      "driving_side": "right",
       "geofabrik": "south-america/colombia",
       "ids": [
         "co_full"
@@ -423,6 +455,7 @@
     },
     {
       "build": "cz_full",
+      "driving_side": "right",
       "geofabrik": "europe/czech-republic",
       "ids": [
         "cz_full"
@@ -430,6 +463,7 @@
     },
     {
       "build": "de_full",
+      "driving_side": "right",
       "geofabrik": "europe/germany",
       "ids": [
         "de_full"
@@ -437,6 +471,7 @@
     },
     {
       "build": "dk_full",
+      "driving_side": "right",
       "geofabrik": "europe/denmark",
       "ids": [
         "dk_full"
@@ -444,6 +479,7 @@
     },
     {
       "build": "do_full",
+      "driving_side": "right",
       "geofabrik": "central-america/haiti-and-domrep",
       "ids": [
         "do_full"
@@ -451,6 +487,7 @@
     },
     {
       "build": "ee_full",
+      "driving_side": "right",
       "geofabrik": "europe/estonia",
       "ids": [
         "ee_full"
@@ -458,6 +495,7 @@
     },
     {
       "build": "es_full",
+      "driving_side": "right",
       "geofabrik": "europe/spain",
       "ids": [
         "es_full"
@@ -465,6 +503,7 @@
     },
     {
       "build": "fi_full",
+      "driving_side": "right",
       "geofabrik": "europe/finland",
       "ids": [
         "fi_full"
@@ -472,6 +511,7 @@
     },
     {
       "build": "fr_full",
+      "driving_side": "right",
       "geofabrik": "europe/france",
       "ids": [
         "fr_full"
@@ -479,6 +519,7 @@
     },
     {
       "build": "gr_full",
+      "driving_side": "right",
       "geofabrik": "europe/greece",
       "ids": [
         "gr_full"
@@ -486,6 +527,7 @@
     },
     {
       "build": "hr_full",
+      "driving_side": "right",
       "geofabrik": "europe/croatia",
       "ids": [
         "hr_full"
@@ -493,6 +535,7 @@
     },
     {
       "build": "hu_full",
+      "driving_side": "right",
       "geofabrik": "europe/hungary",
       "ids": [
         "hu_full"
@@ -500,6 +543,7 @@
     },
     {
       "build": "id_full",
+      "driving_side": "left",
       "geofabrik": "asia/indonesia",
       "ids": [
         "id_full"
@@ -507,6 +551,7 @@
     },
     {
       "build": "ie_full",
+      "driving_side": "left",
       "geofabrik": "europe/ireland-and-northern-ireland",
       "ids": [
         "ie_full"
@@ -514,6 +559,7 @@
     },
     {
       "build": "is_full",
+      "driving_side": "right",
       "geofabrik": "europe/iceland",
       "ids": [
         "is_full"
@@ -521,6 +567,7 @@
     },
     {
       "build": "it_full",
+      "driving_side": "right",
       "geofabrik": "europe/italy",
       "ids": [
         "it_full"
@@ -528,6 +575,7 @@
     },
     {
       "build": "jp_full",
+      "driving_side": "left",
       "geofabrik": "asia/japan",
       "ids": [
         "jp_full"
@@ -535,6 +583,7 @@
     },
     {
       "build": "ke_full",
+      "driving_side": "left",
       "geofabrik": "africa/kenya",
       "ids": [
         "ke_full"
@@ -542,6 +591,7 @@
     },
     {
       "build": "lt_full",
+      "driving_side": "right",
       "geofabrik": "europe/lithuania",
       "ids": [
         "lt_full"
@@ -549,6 +599,7 @@
     },
     {
       "build": "lu_full",
+      "driving_side": "right",
       "geofabrik": "europe/luxembourg",
       "ids": [
         "lu_full"
@@ -556,6 +607,7 @@
     },
     {
       "build": "lv_full",
+      "driving_side": "right",
       "geofabrik": "europe/latvia",
       "ids": [
         "lv_full"
@@ -563,6 +615,7 @@
     },
     {
       "build": "ma_full",
+      "driving_side": "right",
       "geofabrik": "africa/morocco",
       "ids": [
         "ma_full"
@@ -570,6 +623,7 @@
     },
     {
       "build": "me_full",
+      "driving_side": "right",
       "geofabrik": "europe/montenegro",
       "ids": [
         "me_full"
@@ -577,6 +631,7 @@
     },
     {
       "build": "mg_full",
+      "driving_side": "right",
       "geofabrik": "africa/madagascar",
       "ids": [
         "mg_full"
@@ -584,6 +639,7 @@
     },
     {
       "build": "mk_full",
+      "driving_side": "right",
       "geofabrik": "europe/macedonia",
       "ids": [
         "mk_full"
@@ -591,6 +647,7 @@
     },
     {
       "build": "mx_full",
+      "driving_side": "right",
       "geofabrik": "north-america/mexico",
       "ids": [
         "mx_full"
@@ -598,6 +655,7 @@
     },
     {
       "build": "na_full",
+      "driving_side": "left",
       "geofabrik": "africa/namibia",
       "ids": [
         "na_full"
@@ -605,6 +663,7 @@
     },
     {
       "build": "nl_full",
+      "driving_side": "right",
       "geofabrik": "europe/netherlands",
       "ids": [
         "nl_full"
@@ -612,6 +671,7 @@
     },
     {
       "build": "no_full",
+      "driving_side": "right",
       "geofabrik": "europe/norway",
       "ids": [
         "no_full"
@@ -619,6 +679,7 @@
     },
     {
       "build": "nz_full",
+      "driving_side": "left",
       "geofabrik": "australia-oceania/new-zealand",
       "ids": [
         "nz_full"
@@ -626,6 +687,7 @@
     },
     {
       "build": "pe_full",
+      "driving_side": "right",
       "geofabrik": "south-america/peru",
       "ids": [
         "pe_full"
@@ -633,6 +695,7 @@
     },
     {
       "build": "pl_full",
+      "driving_side": "right",
       "geofabrik": "europe/poland",
       "ids": [
         "pl_full"
@@ -640,6 +703,7 @@
     },
     {
       "build": "pt_full",
+      "driving_side": "right",
       "geofabrik": "europe/portugal",
       "ids": [
         "pt_full"
@@ -647,6 +711,7 @@
     },
     {
       "build": "ro_full",
+      "driving_side": "right",
       "geofabrik": "europe/romania",
       "ids": [
         "ro_full"
@@ -654,6 +719,7 @@
     },
     {
       "build": "rs_full",
+      "driving_side": "right",
       "geofabrik": "europe/serbia",
       "ids": [
         "rs_full"
@@ -661,6 +727,7 @@
     },
     {
       "build": "sa_full",
+      "driving_side": "right",
       "geofabrik": "asia/gcc-states",
       "ids": [
         "sa_full"
@@ -668,6 +735,7 @@
     },
     {
       "build": "se_full",
+      "driving_side": "right",
       "geofabrik": "europe/sweden",
       "ids": [
         "se_full"
@@ -675,6 +743,7 @@
     },
     {
       "build": "si_full",
+      "driving_side": "right",
       "geofabrik": "europe/slovenia",
       "ids": [
         "si_full"
@@ -682,6 +751,7 @@
     },
     {
       "build": "sk_full",
+      "driving_side": "right",
       "geofabrik": "europe/slovakia",
       "ids": [
         "sk_full"
@@ -689,6 +759,7 @@
     },
     {
       "build": "tr_full",
+      "driving_side": "right",
       "geofabrik": "europe/turkey",
       "ids": [
         "tr_full"
@@ -696,6 +767,7 @@
     },
     {
       "build": "uk_full",
+      "driving_side": "left",
       "geofabrik": "europe/great-britain",
       "ids": [
         "uk_full"
@@ -703,6 +775,7 @@
     },
     {
       "build": "us_midwest",
+      "driving_side": "right",
       "geofabrik": "north-america/us-midwest",
       "ids": [
         "us_midwest"
@@ -710,6 +783,7 @@
     },
     {
       "build": "us_northeast",
+      "driving_side": "right",
       "geofabrik": "north-america/us-northeast",
       "ids": [
         "us_northeast"
@@ -717,6 +791,7 @@
     },
     {
       "build": "us_pacific",
+      "driving_side": "right",
       "geofabrik": "north-america/us-pacific",
       "ids": [
         "us_pacific"
@@ -724,6 +799,7 @@
     },
     {
       "build": "us_south_east",
+      "driving_side": "right",
       "geofabrik": "north-america/us-south",
       "bbox": "-95.6,23.5,-74.0,40.2",
       "ids": [
@@ -732,6 +808,7 @@
     },
     {
       "build": "us_south_west",
+      "driving_side": "right",
       "geofabrik": "north-america/us-south",
       "bbox": "-115.8,24.8,-92.5,38.0",
       "ids": [
@@ -740,6 +817,7 @@
     },
     {
       "build": "us_west",
+      "driving_side": "right",
       "geofabrik": "north-america/us-west",
       "ids": [
         "us_west"
@@ -747,6 +825,7 @@
     },
     {
       "build": "uy_full",
+      "driving_side": "right",
       "geofabrik": "south-america/uruguay",
       "ids": [
         "uy_full"
@@ -754,6 +833,7 @@
     },
     {
       "build": "za_full",
+      "driving_side": "left",
       "geofabrik": "africa/south-africa",
       "ids": [
         "za_full"
