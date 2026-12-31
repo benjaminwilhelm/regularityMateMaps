@@ -99,6 +99,25 @@ from pathlib import Path
 # quarterly at most, and never for a cosmetic change.
 BUILD_ID = "v3-2026-08"
 
+# These stay in the first folder, so nobody holding one has to fetch it again. No two of them share
+# a map square with roads in it; merge_manifest.py refuses the list if that ever stops being true.
+FIRST_FOLDER = {
+    f"{c}_full" for c in ("ar", "au", "co", "cz", "do", "ee", "gr", "id", "mg", "no", "pt", "ro", "uk", "za")
+} | {"ca_alberta", "ca_quebec", "us_midwest", "us_pacific"}
+
+
+def country_build(region: str) -> str:
+    """The folder a country's tiles live in on the phone: its own.
+
+    Until 2026-12 all countries shared ``BUILD_ID``. Two of them on one phone then mixed at the
+    border, although they were built apart, and routes there went wrong for up to nine in ten.
+    The apps break a tie between folders by name, so ``v-`` sorts behind every cluster and before
+    the shared folder.
+    """
+    if region in FIRST_FOLDER:
+        return BUILD_ID
+    return f"v-{region}-{BUILD_ID.split('-', 1)[1]}"
+
 MAPS_V2_BASE = "https://github.com/benjaminwilhelm/regularityMateMaps/releases/download/maps-v2/"
 
 # ``<level>/<3-digit>/.../<3-digit>.gph`` anywhere under the archive root. The
@@ -449,7 +468,7 @@ def repack(zip_path: Path, region: str, out_dir: Path, gzip_level: int = 6) -> d
     gate.close()
 
     doc = {
-        "build": BUILD_ID,
+        "build": country_build(region),
         "region": region,
         "drivingSide": gate.side,
         "tileCount": len(index),
@@ -551,7 +570,7 @@ def main() -> int:
               f"  -> vtar {doc['vtarBytes']/1e6:.1f} MB ({ratio:.0f}%)")
         manifest.append({
             "id": region,
-            "build": BUILD_ID,
+            "build": country_build(region),
             "vtar": f"{region}.vtar",
             "idx": f"{region}.idx.json",
             "tileCount": doc["tileCount"],

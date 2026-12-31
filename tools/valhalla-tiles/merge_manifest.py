@@ -88,6 +88,27 @@ def require_side(asset: str, index: dict) -> None:
         )
 
 
+# Files up to this size hold no roads; the apps use the same limit (TilePresence.STUB_MAX_BYTES).
+EMPTY_TILE_BYTES = 1024
+
+
+def require_own_folder(asset: str, index: dict, seen: dict[tuple[str, str], tuple[str, str]]) -> None:
+    """Refuses two countries that would overwrite each other's tiles on a phone.
+
+    ``build`` is the folder on the phone. Countries built apart disagree about the squares they
+    share, so in one folder they give wrong roads and no error (measured 2026-12-31).
+    """
+    for key, tile in index["tiles"].items():
+        if tile["u"] <= EMPTY_TILE_BYTES:
+            continue
+        other, content = seen.setdefault((index["build"], key), (asset, tile["h"]))
+        if content != tile["h"]:
+            raise SystemExit(
+                f"{asset} and {other} both publish tile {key} in folder {index['build']!r}. "
+                f"Give each its own build (repack_v3.country_build)."
+            )
+
+
 def ranges_of(index: dict) -> list[dict]:
     """Per-level ``lo``/``hi`` tile ids an asset holds, inclusive.
 
@@ -175,6 +196,7 @@ def build(tag: str, extra: Path | None) -> dict:
 
     regions: list[dict] = []
     clusters: dict[str, dict] = {}
+    folders: dict[tuple[str, str], tuple[str, str]] = {}
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -192,6 +214,7 @@ def build(tag: str, extra: Path | None) -> dict:
                 continue
 
             require_side(asset, index)
+            require_own_folder(asset, index, folders)
 
             entry = {
                 "vtar": vtar,
